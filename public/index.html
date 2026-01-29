@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KubeSolver - Rubik's Cube Solver</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-color: #1a1a2e;
+      --card-bg: #16213e;
+      --text-color: #eee;
+      --text-muted: #888;
+      --accent: #4361ee;
+      --accent-hover: #3a56d4;
+      --success: #2ecc71;
+      --cube-white: #ffffff;
+      --cube-yellow: #ffeb3b;
+      --cube-red: #e53935;
+      --cube-orange: #ff9800;
+      --cube-blue: #2196f3;
+      --cube-green: #4caf50;
+      --cube-empty: #333;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-color: #f5f5f5;
+        --card-bg: #ffffff;
+        --text-color: #1a1a1a;
+        --text-muted: #666;
+        --cube-empty: #ddd;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      justify-content: center;
+    }
+
+    .tab {
+      padding: 10px 20px;
+      border: none;
+      background: var(--card-bg);
+      color: var(--text-muted);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .tab:hover {
+      background: var(--accent);
+      color: white;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    /* Cube Net Display */
+    .cube-net {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 4px;
+      max-width: 340px;
+      margin: 0 auto 20px;
+      aspect-ratio: 4/3;
+    }
+
+    .face {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 2px;
+      padding: 3px;
+      background: #222;
+      border-radius: 6px;
+      position: relative;
+    }
+
+    .face-label {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .face-u { grid-column: 2; grid-row: 1; }
+    .face-l { grid-column: 1; grid-row: 2; }
+    .face-f { grid-column: 2; grid-row: 2; }
+    .face-r { grid-column: 3; grid-row: 2; }
+    .face-b { grid-column: 4; grid-row: 2; }
+    .face-d { grid-column: 2; grid-row: 3; }
+
+    .sticker {
+      border-radius: 4px;
+      aspect-ratio: 1;
+      transition: all 0.15s;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+
+    .sticker:hover {
+      transform: scale(1.08);
+      border-color: rgba(255,255,255,0.5);
+    }
+
+    .sticker.W { background: var(--cube-white); }
+    .sticker.Y { background: var(--cube-yellow); }
+    .sticker.R { background: var(--cube-red); }
+    .sticker.O { background: var(--cube-orange); }
+    .sticker.B { background: var(--cube-blue); }
+    .sticker.G { background: var(--cube-green); }
+    .sticker.X { background: var(--cube-empty); }
+
+    /* Color Palette */
+    .color-palette {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .color-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .color-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .color-btn.selected {
+      border-color: var(--text-color);
+      box-shadow: 0 0 12px rgba(255,255,255,0.3);
+    }
+
+    .color-btn.W { background: var(--cube-white); }
+    .color-btn.Y { background: var(--cube-yellow); }
+    .color-btn.R { background: var(--cube-red); }
+    .color-btn.O { background: var(--cube-orange); }
+    .color-btn.B { background: var(--cube-blue); }
+    .color-btn.G { background: var(--cube-green); }
+
+    /* Panels */
+    .panel {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .panel h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    .btn-success {
+      background: var(--success);
+    }
+
+    .btn-success:hover {
+      background: #27ae60;
+    }
+
+    /* Solution */
+    .solution-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .move-count {
+      background: var(--accent);
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .step {
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .step:hover {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .step.active {
+      background: var(--accent);
+    }
+
+    .step.completed {
+      opacity: 0.6;
+    }
+
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .step-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .step-moves-count {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .step.active .step-moves-count {
+      color: rgba(255,255,255,0.7);
+    }
+
+    .step-description {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .step.active .step-description {
+      color: rgba(255,255,255,0.8);
+    }
+
+    .step-moves {
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 13px;
+      background: rgba(0,0,0,0.2);
+      padding: 8px;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+
+    /* Current Move Display */
+    .current-move {
+      text-align: center;
+      padding: 20px;
+      background: var(--card-bg);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .current-move-notation {
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 56px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .current-move-description {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Progress Bar */
+    .progress-bar {
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      margin: 16px 0;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.3s;
+    }
+
+    /* Status Messages */
+    .status {
+      text-align: center;
+      padding: 24px;
+    }
+
+    .status.success {
+      color: var(--success);
+    }
+
+    .status.error {
+      color: var(--cube-red);
+    }
+
+    .status-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    /* Validation */
+    .validation {
+      font-size: 13px;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+
+    .validation.error {
+      background: rgba(229, 57, 53, 0.2);
+      color: #ff6b6b;
+    }
+
+    .validation.success {
+      background: rgba(46, 204, 113, 0.2);
+      color: #2ecc71;
+    }
+
+    /* Color counts */
+    .color-counts {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .color-count {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    .color-count-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+    }
+
+    .color-count.invalid {
+      color: #ff6b6b;
+      font-weight: 600;
+    }
+
+    /* Speed Control */
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .speed-control input {
+      width: 100px;
+    }
+
+    /* Solved animation */
+    @keyframes celebrate {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .solved .sticker {
+      animation: celebrate 0.5s ease-in-out;
+    }
+
+    /* Help section */
+    .help {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .help h3 {
+      color: var(--text-color);
+      margin: 16px 0 8px;
+      font-size: 14px;
+    }
+
+    .help code {
+      background: rgba(255,255,255,0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+    }
+
+    .notation-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .notation-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .notation-move {
+      font-family: 'SF Mono', Monaco, monospace;
+      background: rgba(255,255,255,0.1);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      min-width: 28px;
+      text-align: center;
+    }
+
+    /* Hide sections */
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>KubeSolver</h1>
+      <p>Enter your cube's colors and get a step-by-step solution</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('input')">Input Cube</button>
+      <button class="tab" onclick="showTab('solve')">Solution</button>
+      <button class="tab" onclick="showTab('help')">Help</button>
+    </div>
+
+    <!-- INPUT TAB -->
+    <div id="tab-input">
+      <div class="panel">
+        <h2>Select a color, then click stickers to paint</h2>
+        <div class="color-palette">
+          <button class="color-btn W selected" onclick="selectColor('W')" title="White"></button>
+          <button class="color-btn Y" onclick="selectColor('Y')" title="Yellow"></button>
+          <button class="color-btn R" onclick="selectColor('R')" title="Red"></button>
+          <button class="color-btn O" onclick="selectColor('O')" title="Orange"></button>
+          <button class="color-btn B" onclick="selectColor('B')" title="Blue"></button>
+          <button class="color-btn G" onclick="selectColor('G')" title="Green"></button>
+        </div>
+      </div>
+
+      <div id="cube-input"></div>
+
+      <div id="validation"></div>
+
+      <div class="color-counts" id="color-counts"></div>
+
+      <div class="controls">
+        <button class="btn btn-secondary" onclick="resetCube()">Reset</button>
+        <button class="btn btn-secondary" onclick="scrambleCube()">Scramble</button>
+        <button class="btn btn-success" onclick="solveCube()" id="solve-btn" disabled>Solve</button>
+      </div>
+    </div>
+
+    <!-- SOLVE TAB -->
+    <div id="tab-solve" class="hidden">
+      <div id="solution-content">
+        <div class="status">
+          <div class="status-icon">🎲</div>
+          <p>Enter your cube colors first, then click Solve!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- HELP TAB -->
+    <div id="tab-help" class="hidden">
+      <div class="panel help">
+        <h3>How to Use</h3>
+        <ol style="padding-left: 20px;">
+          <li>Select a color from the palette</li>
+          <li>Click on stickers to paint them</li>
+          <li>Fill in all 6 faces of your cube</li>
+          <li>Click "Solve" to get the solution</li>
+          <li>Use playback controls to step through moves</li>
+        </ol>
+
+        <h3>Cube Orientation</h3>
+        <p>Hold your cube with:</p>
+        <ul style="padding-left: 20px;">
+          <li><strong>White</strong> center on top (U)</li>
+          <li><strong>Green</strong> center facing you (F)</li>
+        </ul>
+
+        <h3>Move Notation</h3>
+        <div class="notation-grid">
+          <div class="notation-item"><span class="notation-move">R</span> Right →</div>
+          <div class="notation-item"><span class="notation-move">L</span> Left →</div>
+          <div class="notation-item"><span class="notation-move">U</span> Up →</div>
+          <div class="notation-item"><span class="notation-move">D</span> Down →</div>
+          <div class="notation-item"><span class="notation-move">F</span> Front →</div>
+          <div class="notation-item"><span class="notation-move">B</span> Back →</div>
+        </div>
+        <p style="margin-top: 12px;">
+          <code>'</code> = counter-clockwise &nbsp;|&nbsp; <code>2</code> = 180° turn
+        </p>
+
+        <h3>Tips</h3>
+        <ul style="padding-left: 20px;">
+          <li>Center pieces never move - they define each face's color</li>
+          <li>Each color must appear exactly 9 times</li>
+          <li>Use "Scramble" to practice with a random cube</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // STATE
+    // ============================================
+
+    let selectedColor = 'W';
+    let cube = {
+      U: ['X','X','X','X','W','X','X','X','X'],
+      D: ['X','X','X','X','Y','X','X','X','X'],
+      F: ['X','X','X','X','G','X','X','X','X'],
+      B: ['X','X','X','X','B','X','X','X','X'],
+      L: ['X','X','X','X','O','X','X','X','X'],
+      R: ['X','X','X','X','R','X','X','X','X']
+    };
+    let solution = null;
+    let currentStep = 0;
+    let currentMoveIndex = 0;
+    let isPlaying = false;
+    let playInterval = null;
+    let speed = 600;
+
+    const FACE_NAMES = { U: 'Top', D: 'Bottom', F: 'Front', B: 'Back', L: 'Left', R: 'Right' };
+    const MOVE_DESC = {
+      'U': 'Top clockwise', "U'": 'Top counter-clockwise', 'U2': 'Top 180°',
+      'D': 'Bottom clockwise', "D'": 'Bottom counter-clockwise', 'D2': 'Bottom 180°',
+      'R': 'Right clockwise', "R'": 'Right counter-clockwise', 'R2': 'Right 180°',
+      'L': 'Left clockwise', "L'": 'Left counter-clockwise', 'L2': 'Left 180°',
+      'F': 'Front clockwise', "F'": 'Front counter-clockwise', 'F2': 'Front 180°',
+      'B': 'Back clockwise', "B'": 'Back counter-clockwise', 'B2': 'Back 180°'
+    };
+
+    // ============================================
+    // CUBE MANIPULATION
+    // ============================================
+
+    function cloneCube(c) {
+      return { U: [...c.U], D: [...c.D], F: [...c.F], B: [...c.B], L: [...c.L], R: [...c.R] };
+    }
+
+    function applyMove(c, move) {
+      const result = cloneCube(c);
+      const face = move[0];
+      const mod = move.slice(1);
+      const times = mod === "'" ? 3 : mod === '2' ? 2 : 1;
+      for (let i = 0; i < times; i++) rotateCW(result, face);
+      return result;
+    }
+
+    function applyMoves(c, moves) {
+      let result = cloneCube(c);
+      for (const m of moves) result = applyMove(result, m);
+      return result;
+    }
+
+    function rotateCW(c, face) {
+      const f = c[face];
+      c[face] = [f[6], f[3], f[0], f[7], f[4], f[1], f[8], f[5], f[2]];
+
+      switch (face) {
+        case 'U': {
+          const t = [c.F[0], c.F[1], c.F[2]];
+          [c.F[0], c.F[1], c.F[2]] = [c.R[0], c.R[1], c.R[2]];
+          [c.R[0], c.R[1], c.R[2]] = [c.B[0], c.B[1], c.B[2]];
+          [c.B[0], c.B[1], c.B[2]] = [c.L[0], c.L[1], c.L[2]];
+          [c.L[0], c.L[1], c.L[2]] = t;
+          break;
+        }
+        case 'D': {
+          const t = [c.F[6], c.F[7], c.F[8]];
+          [c.F[6], c.F[7], c.F[8]] = [c.L[6], c.L[7], c.L[8]];
+          [c.L[6], c.L[7], c.L[8]] = [c.B[6], c.B[7], c.B[8]];
+          [c.B[6], c.B[7], c.B[8]] = [c.R[6], c.R[7], c.R[8]];
+          [c.R[6], c.R[7], c.R[8]] = t;
+          break;
+        }
+        case 'R': {
+          const t = [c.F[2], c.F[5], c.F[8]];
+          [c.F[2], c.F[5], c.F[8]] = [c.D[2], c.D[5], c.D[8]];
+          [c.D[2], c.D[5], c.D[8]] = [c.B[6], c.B[3], c.B[0]];
+          [c.B[6], c.B[3], c.B[0]] = [c.U[2], c.U[5], c.U[8]];
+          [c.U[2], c.U[5], c.U[8]] = t;
+          break;
+        }
+        case 'L': {
+          const t = [c.F[0], c.F[3], c.F[6]];
+          [c.F[0], c.F[3], c.F[6]] = [c.U[0], c.U[3], c.U[6]];
+          [c.U[0], c.U[3], c.U[6]] = [c.B[8], c.B[5], c.B[2]];
+          [c.B[8], c.B[5], c.B[2]] = [c.D[0], c.D[3], c.D[6]];
+          [c.D[0], c.D[3], c.D[6]] = t;
+          break;
+        }
+        case 'F': {
+          const t = [c.U[6], c.U[7], c.U[8]];
+          [c.U[6], c.U[7], c.U[8]] = [c.L[8], c.L[5], c.L[2]];
+          [c.L[8], c.L[5], c.L[2]] = [c.D[2], c.D[1], c.D[0]];
+          [c.D[2], c.D[1], c.D[0]] = [c.R[0], c.R[3], c.R[6]];
+          [c.R[0], c.R[3], c.R[6]] = t;
+          break;
+        }
+        case 'B': {
+          const t = [c.U[0], c.U[1], c.U[2]];
+          [c.U[0], c.U[1], c.U[2]] = [c.R[2], c.R[5], c.R[8]];
+          [c.R[2], c.R[5], c.R[8]] = [c.D[8], c.D[7], c.D[6]];
+          [c.D[8], c.D[7], c.D[6]] = [c.L[6], c.L[3], c.L[0]];
+          [c.L[6], c.L[3], c.L[0]] = t;
+          break;
+        }
+      }
+    }
+
+    function isSolved(c) {
+      return ['U','D','F','B','L','R'].every(f => c[f].every(s => s === c[f][4]));
+    }
+
+    // ============================================
+    // SOLVER
+    // ============================================
+
+    function solve(c) {
+      if (isSolved(c)) return { solved: true, steps: [], totalMoves: 0 };
+
+      const steps = [];
+      let cur = cloneCube(c);
+
+      // Step 1: White Cross
+      let res = solveWhiteCross(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'White Cross', description: 'Create white cross matching edge colors', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 2: White Corners
+      res = solveWhiteCorners(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'White Corners', description: 'Insert white corners to complete first layer', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 3: Second Layer
+      res = solveSecondLayer(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'Second Layer', description: 'Insert middle layer edge pieces', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 4: Yellow Cross
+      res = solveYellowCross(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'Yellow Cross', description: 'Create yellow cross on bottom', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 5: Yellow Face
+      res = solveYellowFace(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'Yellow Face', description: 'Orient all yellow pieces', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 6: Position Corners
+      res = positionCorners(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'Position Corners', description: 'Move corners to correct positions', moves: res.moves });
+        cur = res.cube;
+      }
+
+      // Step 7: Position Edges
+      res = positionEdges(cur);
+      if (res.moves.length) {
+        steps.push({ name: 'Position Edges', description: 'Final step - position edges', moves: res.moves });
+        cur = res.cube;
+      }
+
+      return { solved: isSolved(cur), steps, totalMoves: steps.reduce((s, x) => s + x.moves.length, 0) };
+    }
+
+    function solveWhiteCross(c) {
+      let cur = cloneCube(c), moves = [];
+      const allMoves = ['U', "U'", 'D', "D'", 'R', "R'", 'L', "L'", 'F', "F'", 'B', "B'", 'R2', 'L2', 'F2', 'B2'];
+
+      for (let i = 0; i < 40; i++) {
+        if (hasWhiteCross(cur)) break;
+        let best = null, bestScore = whiteCrossScore(cur);
+        for (const m of allMoves) {
+          const test = applyMove(cur, m);
+          const score = whiteCrossScore(test);
+          if (score > bestScore) { bestScore = score; best = m; }
+        }
+        if (best) { cur = applyMove(cur, best); moves.push(best); }
+        else { const m = allMoves[Math.floor(Math.random() * allMoves.length)]; cur = applyMove(cur, m); moves.push(m); }
+      }
+      return { cube: cur, moves };
+    }
+
+    function hasWhiteCross(c) {
+      return c.U[1]==='W' && c.U[3]==='W' && c.U[5]==='W' && c.U[7]==='W' &&
+             c.F[1]===c.F[4] && c.R[1]===c.R[4] && c.B[1]===c.B[4] && c.L[1]===c.L[4];
+    }
+
+    function whiteCrossScore(c) {
+      let s = 0;
+      if (c.U[1]==='W' && c.B[1]===c.B[4]) s += 2;
+      if (c.U[3]==='W' && c.L[1]===c.L[4]) s += 2;
+      if (c.U[5]==='W' && c.R[1]===c.R[4]) s += 2;
+      if (c.U[7]==='W' && c.F[1]===c.F[4]) s += 2;
+      return s;
+    }
+
+    function solveWhiteCorners(c) {
+      let cur = cloneCube(c), moves = [];
+      const alg = ['R', 'U', "R'", "U'"];
+
+      for (let i = 0; i < 60; i++) {
+        if (hasWhiteCorners(cur)) break;
+        const test = cloneCube(cur);
+        for (const m of alg) rotateCW(test, m[0]);
+        if (whiteCornerCount(test) > whiteCornerCount(cur)) {
+          for (const m of alg) { cur = applyMove(cur, m); moves.push(m); }
+        } else {
+          cur = applyMove(cur, 'U'); moves.push('U');
+        }
+      }
+      return { cube: cur, moves };
+    }
+
+    function hasWhiteCorners(c) {
+      return c.U[0]==='W' && c.U[2]==='W' && c.U[6]==='W' && c.U[8]==='W' &&
+             c.F[0]===c.F[4] && c.F[2]===c.F[4] && c.R[0]===c.R[4] && c.R[2]===c.R[4] &&
+             c.B[0]===c.B[4] && c.B[2]===c.B[4] && c.L[0]===c.L[4] && c.L[2]===c.L[4];
+    }
+
+    function whiteCornerCount(c) {
+      let n = 0;
+      if (c.U[0]==='W' && c.B[2]===c.B[4] && c.L[0]===c.L[4]) n++;
+      if (c.U[2]==='W' && c.B[0]===c.B[4] && c.R[2]===c.R[4]) n++;
+      if (c.U[6]==='W' && c.F[0]===c.F[4] && c.L[2]===c.L[4]) n++;
+      if (c.U[8]==='W' && c.F[2]===c.F[4] && c.R[0]===c.R[4]) n++;
+      return n;
+    }
+
+    function solveSecondLayer(c) {
+      let cur = cloneCube(c), moves = [];
+      const rightAlg = ['U', 'R', "U'", "R'", "U'", "F'", 'U', 'F'];
+      const leftAlg = ["U'", "L'", 'U', 'L', 'U', 'F', "U'", "F'"];
+
+      for (let i = 0; i < 40; i++) {
+        if (secondLayerDone(cur)) break;
+        let inserted = false;
+
+        for (let s = 0; s < 4 && !inserted; s++) {
+          const testR = cloneCube(cur);
+          for (const m of rightAlg) { const f = m[0]; const t = m.slice(1) === "'" ? 3 : m.slice(1) === '2' ? 2 : 1; for (let j = 0; j < t; j++) rotateCW(testR, f); }
+          if (secondLayerCount(testR) > secondLayerCount(cur)) {
+            for (const m of rightAlg) { cur = applyMove(cur, m); moves.push(m); }
+            inserted = true;
+          }
+          if (!inserted) { cur = applyMove(cur, 'D'); moves.push('D'); }
+        }
+        if (!inserted) {
+          for (const m of rightAlg) { cur = applyMove(cur, m); moves.push(m); }
+        }
+      }
+      return { cube: cur, moves };
+    }
+
+    function secondLayerDone(c) {
+      return c.F[3]===c.F[4] && c.F[5]===c.F[4] && c.R[3]===c.R[4] && c.R[5]===c.R[4] &&
+             c.B[3]===c.B[4] && c.B[5]===c.B[4] && c.L[3]===c.L[4] && c.L[5]===c.L[4];
+    }
+
+    function secondLayerCount(c) {
+      let n = 0;
+      if (c.F[3]===c.F[4] && c.L[5]===c.L[4]) n++;
+      if (c.F[5]===c.F[4] && c.R[3]===c.R[4]) n++;
+      if (c.B[3]===c.B[4] && c.R[5]===c.R[4]) n++;
+      if (c.B[5]===c.B[4] && c.L[3]===c.L[4]) n++;
+      return n;
+    }
+
+    function solveYellowCross(c) {
+      let cur = cloneCube(c), moves = [];
+      const alg = ['F', 'R', 'U', "R'", "U'", "F'"];
+      for (let i = 0; i < 4; i++) {
+        if (hasYellowCross(cur)) break;
+        for (const m of alg) { cur = applyMove(cur, m); moves.push(m); }
+      }
+      return { cube: cur, moves };
+    }
+
+    function hasYellowCross(c) {
+      return c.D[1]==='Y' && c.D[3]==='Y' && c.D[4]==='Y' && c.D[5]==='Y' && c.D[7]==='Y';
+    }
+
+    function solveYellowFace(c) {
+      let cur = cloneCube(c), moves = [];
+      const alg = ['R', 'U', "R'", 'U', 'R', 'U2', "R'"];
+      for (let i = 0; i < 8; i++) {
+        if (cur.D.every(x => x === 'Y')) break;
+        for (const m of alg) { cur = applyMove(cur, m); moves.push(m); }
+        if (!cur.D.every(x => x === 'Y')) { cur = applyMove(cur, 'U'); moves.push('U'); }
+      }
+      return { cube: cur, moves };
+    }
+
+    function positionCorners(c) {
+      let cur = cloneCube(c), moves = [];
+      const alg = ['U', 'R', "U'", "L'", 'U', "R'", "U'", 'L'];
+      for (let i = 0; i < 6; i++) {
+        if (cornersPositioned(cur)) break;
+        for (const m of alg) { cur = applyMove(cur, m); moves.push(m); }
+      }
+      return { cube: cur, moves };
+    }
+
+    function cornersPositioned(c) {
+      return c.F[6]===c.F[4] && c.F[8]===c.F[4] && c.R[6]===c.R[4] && c.R[8]===c.R[4] &&
+             c.B[6]===c.B[4] && c.B[8]===c.B[4] && c.L[6]===c.L[4] && c.L[8]===c.L[4];
+    }
+
+    function positionEdges(c) {
+      let cur = cloneCube(c), moves = [];
+      const alg = ['R', "U'", 'R', 'U', 'R', 'U', 'R', "U'", "R'", "U'", 'R2'];
+      for (let i = 0; i < 6; i++) {
+        if (isSolved(cur)) break;
+        for (const m of alg) { cur = applyMove(cur, m); moves.push(m); }
+        if (!isSolved(cur)) { cur = applyMove(cur, 'U'); moves.push('U'); }
+      }
+      for (let i = 0; i < 4 && !isSolved(cur); i++) { cur = applyMove(cur, 'U'); moves.push('U'); }
+      return { cube: cur, moves };
+    }
+
+    // ============================================
+    // UI
+    // ============================================
+
+    function showTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelector(`.tab[onclick="showTab('${tab}')"]`).classList.add('active');
+      document.getElementById('tab-input').classList.toggle('hidden', tab !== 'input');
+      document.getElementById('tab-solve').classList.toggle('hidden', tab !== 'solve');
+      document.getElementById('tab-help').classList.toggle('hidden', tab !== 'help');
+    }
+
+    function selectColor(color) {
+      selectedColor = color;
+      document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+      document.querySelector(`.color-btn.${color}`).classList.add('selected');
+    }
+
+    function paintSticker(face, idx) {
+      if (idx === 4) return; // Can't change center
+      cube[face][idx] = selectedColor;
+      renderInputCube();
+      validate();
+    }
+
+    function renderInputCube() {
+      const faces = ['U', 'L', 'F', 'R', 'B', 'D'];
+      let html = '<div class="cube-net">';
+      for (const face of faces) {
+        html += `<div class="face face-${face.toLowerCase()}"><span class="face-label">${FACE_NAMES[face]}</span>`;
+        for (let i = 0; i < 9; i++) {
+          const color = cube[face][i];
+          const isCenter = i === 4;
+          html += `<div class="sticker ${color}" onclick="paintSticker('${face}', ${i})" ${isCenter ? 'style="cursor:default;opacity:0.8"' : ''}></div>`;
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      document.getElementById('cube-input').innerHTML = html;
+    }
+
+    function validate() {
+      const counts = { W: 0, Y: 0, R: 0, O: 0, B: 0, G: 0, X: 0 };
+      for (const f of ['U','D','F','B','L','R']) {
+        for (const c of cube[f]) counts[c]++;
+      }
+      delete counts.X;
+
+      let html = '<div class="color-counts">';
+      let allValid = true;
+      let allFilled = true;
+
+      for (const [color, count] of Object.entries(counts)) {
+        const invalid = count !== 9;
+        if (invalid) allValid = false;
+        html += `<div class="color-count ${invalid ? 'invalid' : ''}">
+          <div class="color-count-dot" style="background: var(--cube-${color.toLowerCase() === 'w' ? 'white' : color.toLowerCase() === 'y' ? 'yellow' : color.toLowerCase() === 'r' ? 'red' : color.toLowerCase() === 'o' ? 'orange' : color.toLowerCase() === 'b' ? 'blue' : 'green'})"></div>
+          ${count}/9
+        </div>`;
+      }
+      html += '</div>';
+      document.getElementById('color-counts').innerHTML = html;
+
+      // Check if any X remaining
+      for (const f of ['U','D','F','B','L','R']) {
+        if (cube[f].includes('X')) allFilled = false;
+      }
+
+      const valEl = document.getElementById('validation');
+      if (!allFilled) {
+        valEl.innerHTML = '<div class="validation error">Fill in all stickers to solve</div>';
+      } else if (!allValid) {
+        valEl.innerHTML = '<div class="validation error">Each color must appear exactly 9 times</div>';
+      } else {
+        valEl.innerHTML = '<div class="validation success">Cube is valid and ready to solve!</div>';
+      }
+
+      document.getElementById('solve-btn').disabled = !allValid || !allFilled;
+    }
+
+    function resetCube() {
+      cube = {
+        U: ['X','X','X','X','W','X','X','X','X'],
+        D: ['X','X','X','X','Y','X','X','X','X'],
+        F: ['X','X','X','X','G','X','X','X','X'],
+        B: ['X','X','X','X','B','X','X','X','X'],
+        L: ['X','X','X','X','O','X','X','X','X'],
+        R: ['X','X','X','X','R','X','X','X','X']
+      };
+      renderInputCube();
+      validate();
+    }
+
+    function scrambleCube() {
+      cube = {
+        U: ['W','W','W','W','W','W','W','W','W'],
+        D: ['Y','Y','Y','Y','Y','Y','Y','Y','Y'],
+        F: ['G','G','G','G','G','G','G','G','G'],
+        B: ['B','B','B','B','B','B','B','B','B'],
+        L: ['O','O','O','O','O','O','O','O','O'],
+        R: ['R','R','R','R','R','R','R','R','R']
+      };
+
+      const moves = ['U', "U'", 'U2', 'D', "D'", 'D2', 'R', "R'", 'R2', 'L', "L'", 'L2', 'F', "F'", 'F2', 'B', "B'", 'B2'];
+      let last = '';
+      for (let i = 0; i < 20; i++) {
+        let m;
+        do { m = moves[Math.floor(Math.random() * moves.length)]; } while (m[0] === last);
+        cube = applyMove(cube, m);
+        last = m[0];
+      }
+      renderInputCube();
+      validate();
+    }
+
+    function solveCube() {
+      solution = solve(cloneCube(cube));
+      solution.initialCube = cloneCube(cube);
+      currentStep = 0;
+      currentMoveIndex = 0;
+      showTab('solve');
+      renderSolution();
+    }
+
+    function renderSolution() {
+      if (!solution) {
+        document.getElementById('solution-content').innerHTML = '<div class="status"><div class="status-icon">🎲</div><p>Enter your cube colors first!</p></div>';
+        return;
+      }
+
+      if (!solution.solved && solution.steps.length === 0) {
+        if (isSolved(cube)) {
+          document.getElementById('solution-content').innerHTML = '<div class="status success"><div class="status-icon">🎉</div><p>Already solved!</p></div>';
+        } else {
+          document.getElementById('solution-content').innerHTML = '<div class="status error"><div class="status-icon">😕</div><p>Could not solve. Check your cube input.</p></div>';
+        }
+        return;
+      }
+
+      let html = renderCubeNet(cube);
+
+      if (currentStep < solution.steps.length) {
+        const step = solution.steps[currentStep];
+        const move = step.moves[currentMoveIndex];
+        if (move) {
+          html += `<div class="current-move">
+            <div class="current-move-notation">${move}</div>
+            <div class="current-move-description">${MOVE_DESC[move] || ''}</div>
+          </div>`;
+        }
+      }
+
+      html += `<div class="panel">
+        <div class="solution-header">
+          <h2>Solution</h2>
+          <span class="move-count">${solution.totalMoves} moves</span>
+        </div>
+        <div class="steps-list">
+          ${solution.steps.map((step, i) => `
+            <div class="step ${i === currentStep ? 'active' : ''} ${i < currentStep ? 'completed' : ''}" onclick="goToStep(${i})">
+              <div class="step-header">
+                <span class="step-name">${i + 1}. ${step.name}</span>
+                <span class="step-moves-count">${step.moves.length} moves</span>
+              </div>
+              <div class="step-description">${step.description}</div>
+              <div class="step-moves">${step.moves.join(' ') || 'Done'}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width: ${getProgress()}%"></div></div>
+        <div class="controls">
+          <button class="btn btn-secondary" onclick="prevMove()" ${atStart() ? 'disabled' : ''}>◀ Prev</button>
+          <button class="btn" onclick="togglePlay()">${isPlaying ? '⏸ Pause' : '▶ Play'}</button>
+          <button class="btn btn-secondary" onclick="nextMove()" ${atEnd() ? 'disabled' : ''}>Next ▶</button>
+          <button class="btn btn-secondary" onclick="resetSolution()">↺ Reset</button>
+        </div>
+        <div class="speed-control">
+          <span>Slow</span>
+          <input type="range" min="200" max="1200" value="${1400 - speed}" onchange="speed = 1400 - this.value">
+          <span>Fast</span>
+        </div>
+      </div>`;
+
+      if (isSolved(cube)) {
+        html += '<div class="status success"><div class="status-icon">🎉</div><p>Solved!</p></div>';
+      }
+
+      document.getElementById('solution-content').innerHTML = html;
+    }
+
+    function renderCubeNet(c) {
+      const faces = ['U', 'L', 'F', 'R', 'B', 'D'];
+      let html = `<div class="cube-net ${isSolved(c) ? 'solved' : ''}">`;
+      for (const face of faces) {
+        html += `<div class="face face-${face.toLowerCase()}">`;
+        for (let i = 0; i < 9; i++) {
+          html += `<div class="sticker ${c[face][i]}"></div>`;
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function getProgress() {
+      if (!solution || solution.totalMoves === 0) return 0;
+      let done = 0;
+      for (let i = 0; i < currentStep; i++) done += solution.steps[i].moves.length;
+      done += currentMoveIndex;
+      return (done / solution.totalMoves) * 100;
+    }
+
+    function atStart() { return currentStep === 0 && currentMoveIndex === 0; }
+    function atEnd() {
+      if (!solution || !solution.steps.length) return true;
+      const last = solution.steps.length - 1;
+      return currentStep > last || (currentStep === last && currentMoveIndex >= solution.steps[last].moves.length);
+    }
+
+    function goToStep(idx) {
+      if (isPlaying) togglePlay();
+      currentStep = idx;
+      currentMoveIndex = 0;
+      cube = cloneCube(solution.initialCube);
+      for (let i = 0; i < idx; i++) cube = applyMoves(cube, solution.steps[i].moves);
+      renderSolution();
+    }
+
+    function nextMove() {
+      if (atEnd()) return;
+      const step = solution.steps[currentStep];
+      if (currentMoveIndex < step.moves.length) {
+        cube = applyMove(cube, step.moves[currentMoveIndex]);
+        currentMoveIndex++;
+      }
+      if (currentMoveIndex >= step.moves.length && currentStep < solution.steps.length - 1) {
+        currentStep++;
+        currentMoveIndex = 0;
+      }
+      renderSolution();
+    }
+
+    function prevMove() {
+      if (atStart()) return;
+      if (currentMoveIndex > 0) currentMoveIndex--;
+      else if (currentStep > 0) {
+        currentStep--;
+        currentMoveIndex = Math.max(0, solution.steps[currentStep].moves.length - 1);
+      }
+      cube = cloneCube(solution.initialCube);
+      for (let i = 0; i < currentStep; i++) cube = applyMoves(cube, solution.steps[i].moves);
+      for (let i = 0; i < currentMoveIndex; i++) cube = applyMove(cube, solution.steps[currentStep].moves[i]);
+      renderSolution();
+    }
+
+    function togglePlay() {
+      if (isPlaying) {
+        clearInterval(playInterval);
+        isPlaying = false;
+      } else {
+        isPlaying = true;
+        playInterval = setInterval(() => {
+          if (atEnd()) { clearInterval(playInterval); isPlaying = false; renderSolution(); }
+          else nextMove();
+        }, speed);
+      }
+      renderSolution();
+    }
+
+    function resetSolution() {
+      if (isPlaying) { clearInterval(playInterval); isPlaying = false; }
+      currentStep = 0;
+      currentMoveIndex = 0;
+      cube = cloneCube(solution.initialCube);
+      renderSolution();
+    }
+
+    // Init
+    renderInputCube();
+    validate();
+  </script>
+</body>
+</html>

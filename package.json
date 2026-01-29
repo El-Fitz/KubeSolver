@@ -1,24 +1,11 @@
 {
   "name": "kubesolver",
   "version": "1.0.0",
-  "description": "A ChatGPT app that solves Rubik's cubes from photos",
-  "main": "server.js",
-  "type": "module",
+  "description": "A static Rubik's Cube solver website",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "npx serve public",
+    "build": "echo 'Static site - no build needed'"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
-    "zod": "^3.23.0"
-  },
-  "keywords": [
-    "rubiks-cube",
-    "solver",
-    "chatgpt",
-    "mcp",
-    "openai"
-  ],
-  "author": "",
+  "keywords": ["rubiks-cube", "solver", "static"],
   "license": "MIT"
 }
